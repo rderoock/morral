@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Abrir Morral
+Comment=Morral Común: traducir, resumir y escribir sin internet / Translate, summarize and write offline
+Exec=sh -c 'exec sh "$(dirname "$1")/abrir-morral"' sh %k
+Icon=accessories-text-editor
+Terminal=false

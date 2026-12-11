@@ -1,0 +1,6 @@
+# Las palabras del grupo. Una por línea.
+# Para que no se traduzca:          tequio
+# Para que se traduzca de una forma: asamblea = assembly
+#
+# The group's words. One per line: a word alone is kept as is; "word = translation" is always
+# translated that way.

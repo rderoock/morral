@@ -1,0 +1,264 @@
+"""The Morral window (GTK 3, which Tails ships)."""
+
+from __future__ import annotations
+
+import threading
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import GLib, Gtk  # noqa: E402
+
+from . import place  # noqa: E402
+from .engine import Engine, EngineError  # noqa: E402
+from .tasks import TARGETS, TASKS, messages, read_words, target_name  # noqa: E402
+
+WARNING = ("Todo se queda en esta computadora. El modelo puede equivocarse o suavizar lo que dice un texto: "
+           "revise siempre el resultado.\n<span alpha='70%'>Everything stays on this computer. The model can be "
+           "wrong or soften what a text says: always check the result.</span>")
+
+
+def both(es: str, en: str) -> str:
+    return f"{GLib.markup_escape_text(es)} <span alpha='65%'>/ {GLib.markup_escape_text(en)}</span>"
+
+
+def label(es: str, en: str, **kw) -> Gtk.Label:
+    lab = Gtk.Label(xalign=0, **kw)
+    lab.set_markup(both(es, en))
+    return lab
+
+
+def button(es: str, en: str) -> Gtk.Button:
+    b = Gtk.Button()
+    b.add(label(es, en))
+    return b
+
+
+def text_area(editable: bool) -> tuple[Gtk.ScrolledWindow, Gtk.TextView]:
+    view = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, editable=editable, cursor_visible=editable,
+                        left_margin=10, right_margin=10, top_margin=8, bottom_margin=8)
+    scroll = Gtk.ScrolledWindow(hexpand=True, vexpand=True)
+    scroll.add(view)
+    return scroll, view
+
+
+class Window(Gtk.Window):
+    def __init__(self, root: Path, engine: Engine | None = None):
+        super().__init__(title="Morral Común")
+        self.root = root
+        self.engine = engine or Engine(root, place.config(root))
+        self.words = read_words(root / "palabras.txt")
+        self.task = "translate"
+        self.stopping = False
+        self.set_default_size(1000, 680)
+        self.connect("destroy", self.on_close)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=14)
+        self.add(box)
+        warn = Gtk.Label(xalign=0, wrap=True)
+        warn.set_markup(WARNING)
+        box.pack_start(warn, False, False, 0)
+
+        tasks = Gtk.Box(spacing=6)
+        first = None
+        for tid, es, en in TASKS:
+            r = Gtk.RadioButton.new_from_widget(first)
+            r.add(label(es, en))
+            r.set_mode(False)
+            r.connect("toggled", self.on_task, tid)
+            tasks.pack_start(r, False, False, 0)
+            first = first or r
+        box.pack_start(tasks, False, False, 0)
+
+        self.options = Gtk.Box(spacing=8)
+        self.target_label = label("Traducir al", "Into")
+        self.target = Gtk.ComboBoxText()
+        for code in TARGETS:
+            self.target.append(code, target_name(code))
+        self.target.set_active_id("en")
+        self.question = Gtk.Entry(hexpand=True, placeholder_text="Su pregunta / Your question")
+        self.options.pack_start(self.target_label, False, False, 0)
+        self.options.pack_start(self.target, False, False, 0)
+        self.options.pack_start(self.question, True, True, 0)
+        box.pack_start(self.options, False, False, 0)
+
+        panes = Gtk.Box(spacing=12, homogeneous=True)
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        top = Gtk.Box(spacing=6)
+        top.pack_start(label("Texto", "Text"), False, False, 0)
+        opener = button("Abrir archivo…", "Open file…")
+        opener.connect("clicked", self.on_open)
+        top.pack_end(opener, False, False, 0)
+        left.pack_start(top, False, False, 0)
+        scroll, self.input = text_area(True)
+        left.pack_start(scroll, True, True, 0)
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        top = Gtk.Box(spacing=6)
+        top.pack_start(label("Resultado", "Result"), False, False, 0)
+        self.save = button("Guardar…", "Save…")
+        self.save.connect("clicked", self.on_save)
+        self.copy = button("Copiar", "Copy")
+        self.copy.connect("clicked", self.on_copy)
+        top.pack_end(self.save, False, False, 0)
+        top.pack_end(self.copy, False, False, 0)
+        right.pack_start(top, False, False, 0)
+        scroll, self.output = text_area(False)
+        right.pack_start(scroll, True, True, 0)
+        panes.pack_start(left, True, True, 0)
+        panes.pack_start(right, True, True, 0)
+        box.pack_start(panes, True, True, 0)
+
+        actions = Gtk.Box(spacing=8)
+        self.go = button("Hacer", "Go")
+        self.go.get_style_context().add_class("suggested-action")
+        self.go.connect("clicked", self.on_go)
+        self.halt = button("Parar", "Stop")
+        self.halt.connect("clicked", lambda *_: setattr(self, "stopping", True))
+        for b in (self.go, self.halt):
+            actions.pack_start(b, False, False, 0)
+        self.keep = button("Guardar Morral en mi Tails", "Keep Morral in my Tails")
+        self.keep.connect("clicked", self.on_keep)
+        actions.pack_end(self.keep, False, False, 0)
+        box.pack_start(actions, False, False, 0)
+
+        self.status = Gtk.Label(xalign=0, wrap=True)
+        box.pack_start(self.status, False, False, 0)
+
+        self.show_all()
+        self.keep.set_visible(not place.running_installed(root))
+        self.on_task(first, "translate")
+        self.busy(True)
+        self.say("Cargando el modelo. Puede tardar uno o dos minutos.", "Loading the model. It can take a minute or two.")
+        if self.engine.low_memory():
+            self.say("Esta computadora tiene poca memoria libre; el modelo puede no cargar.",
+                     "This computer has little free memory; the model may not load.")
+        threading.Thread(target=self.load, daemon=True).start()
+
+    # -- helpers -----------------------------------------------------------------
+
+    def say(self, es: str, en: str = "") -> None:
+        self.status.set_markup(both(es, en) if en else GLib.markup_escape_text(es))
+
+    def busy(self, on: bool, running: bool = False) -> None:
+        self.go.set_sensitive(not on)
+        self.halt.set_visible(running)
+
+    def text(self, view: Gtk.TextView) -> str:
+        buf = view.get_buffer()
+        return buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False)
+
+    # -- events --------------------------------------------------------------------
+
+    def load(self) -> None:
+        try:
+            self.engine.start()
+        except EngineError as exc:
+            GLib.idle_add(self.say, str(exc))
+            return
+        GLib.idle_add(self.say, "Listo.", "Ready.")
+        GLib.idle_add(self.busy, False)
+
+    def on_task(self, widget, tid: str) -> None:
+        if widget is not None and not widget.get_active():
+            return
+        self.task = tid
+        self.target_label.set_visible(tid == "translate")
+        self.target.set_visible(tid == "translate")
+        self.question.set_visible(tid == "ask")
+
+    def on_go(self, *_) -> None:
+        text, question = self.text(self.input).strip(), self.question.get_text().strip()
+        if self.task == "ask" and not question:
+            self.say("Escriba su pregunta.", "Write your question.")
+            return
+        if self.task != "ask" and not text:
+            self.say("Pegue o abra un texto primero.", "Paste or open a text first.")
+            return
+        system, user, cut = messages(self.task, text, self.target.get_active_id() or "en", question, self.words)
+        self.output.get_buffer().set_text("")
+        self.stopping = False
+        self.busy(True, running=True)
+        self.say("Escribiendo…" + (" (Texto muy largo: se usa solo el principio.)" if cut else ""),
+                 "Writing…" + (" (Very long text: only the beginning is used.)" if cut else ""))
+        threading.Thread(target=self.run, args=(system, user), daemon=True).start()
+
+    def run(self, system: str, user: str) -> None:
+        try:
+            for piece in self.engine.chat(system, user, stop=lambda: self.stopping):
+                GLib.idle_add(self.append, piece)
+            GLib.idle_add(self.say, "Listo. Revise el resultado antes de usarlo.",
+                          "Done. Check the result before you use it.")
+        except Exception as exc:  # the engine died or the connection broke
+            GLib.idle_add(self.say, f"Algo falló / Something failed: {exc}")
+        GLib.idle_add(self.busy, False)
+
+    def append(self, piece: str) -> None:
+        buf = self.output.get_buffer()
+        buf.insert(buf.get_end_iter(), piece)
+
+    def on_open(self, *_) -> None:
+        dialog = Gtk.FileChooserDialog(title="Abrir / Open", parent=self, action=Gtk.FileChooserAction.OPEN)
+        dialog.add_buttons("Cancelar", Gtk.ResponseType.CANCEL, "Abrir", Gtk.ResponseType.OK)
+        plain = Gtk.FileFilter()
+        plain.set_name("Texto / Text (.txt, .md)")
+        plain.add_mime_type("text/plain")
+        plain.add_pattern("*.md")
+        dialog.add_filter(plain)
+        if dialog.run() == Gtk.ResponseType.OK:
+            try:
+                self.input.get_buffer().set_text(Path(dialog.get_filename()).read_text(encoding="utf-8",
+                                                                                     errors="replace"))
+            except OSError as exc:
+                self.say(str(exc))
+        dialog.destroy()
+
+    def on_copy(self, *_) -> None:
+        from gi.repository import Gdk
+        Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(self.text(self.output), -1)
+        self.say("Copiado.", "Copied.")
+
+    def on_save(self, *_) -> None:
+        dialog = Gtk.FileChooserDialog(title="Guardar / Save", parent=self, action=Gtk.FileChooserAction.SAVE,
+                                       do_overwrite_confirmation=True)
+        dialog.add_buttons("Cancelar", Gtk.ResponseType.CANCEL, "Guardar", Gtk.ResponseType.OK)
+        folder = place.persistent()
+        if folder.is_dir():
+            dialog.set_current_folder(str(folder))
+        dialog.set_current_name("resultado.txt")
+        if dialog.run() == Gtk.ResponseType.OK:
+            path = Path(dialog.get_filename())
+            path.write_text(self.text(self.output), encoding="utf-8")
+            if not str(path).startswith(str(folder)):
+                self.say(f"Guardado en {path}. Fuera del Almacenamiento Persistente se borra al apagar Tails.",
+                         "Saved. Outside the Persistent Storage it is erased when Tails shuts down.")
+            else:
+                self.say(f"Guardado en {path}.", "Saved.")
+        dialog.destroy()
+
+    def on_keep(self, *_) -> None:
+        ok, why = place.can_install()
+        if not ok:
+            self.say(why)
+            return
+        self.keep.set_sensitive(False)
+        self.say("Copiando Morral al Almacenamiento Persistente…", "Copying Morral to the Persistent Storage…")
+
+        def work():
+            try:
+                msg = place.install(self.root, progress=lambda m: GLib.idle_add(self.say, "Copiando " + m))
+            except OSError as exc:
+                msg = str(exc)
+                GLib.idle_add(self.keep.set_sensitive, True)
+            GLib.idle_add(self.say, msg)
+        threading.Thread(target=work, daemon=True).start()
+
+    def on_close(self, *_) -> None:
+        self.stopping = True
+        self.engine.stop()
+        Gtk.main_quit()
+
+
+def run(root: Path) -> None:
+    Window(root)
+    Gtk.main()

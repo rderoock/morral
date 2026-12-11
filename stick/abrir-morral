@@ -1,0 +1,4 @@
+#!/bin/sh
+# Abre Morral Común. / Opens Morral Común.
+here="$(cd "$(dirname "$0")" && pwd)"
+exec python3 "$here/app/run.py" --root "$here" "$@"

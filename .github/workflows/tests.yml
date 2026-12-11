@@ -1,0 +1,51 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Model from scripts/models.txt to try with the real llamafile"
+        default: "ministral-3-3b"
+
+permissions:
+  contents: read
+
+jobs:
+  ubuntu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-gtk-3.0 python3-pytest xvfb
+        timeout-minutes: 15
+      - run: PYTHONPATH=.:vendor xvfb-run -a /usr/bin/python3 -m pytest -q tests/
+
+  debian-13:
+    # What Tails 7 is built on: its Python and GTK.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container: debian:trixie
+    steps:
+      - run: apt-get update && apt-get install -y python3 python3-gi gir1.2-gtk-3.0 python3-pytest xvfb xauth git
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - run: PYTHONPATH=.:vendor xvfb-run -a python3 -m pytest -q tests/
+
+  real-model:
+    # Manual: build a stick folder with the real llamafile and model, and run each task.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - name: Make a stick folder
+        run: python3 scripts/make_stick.py --folder /tmp/MORRAL --model ${{ inputs.model }}
+      - name: Run each task from the stick
+        run: sh /tmp/MORRAL/abrir-morral --selftest
+      - name: The same from a stick that can't run programs (noexec)
+        run: |
+          sudo mkdir /mnt/noexec && sudo mount -t tmpfs -o noexec,size=7G tmpfs /mnt/noexec
+          sudo cp -a /tmp/MORRAL /mnt/noexec/ && sudo chown -R $(id -u) /mnt/noexec/MORRAL
+          rm -rf /tmp/MORRAL
+          sh /mnt/noexec/MORRAL/abrir-morral --selftest

@@ -1,0 +1,55 @@
+MORRAL COMÚN
+Traducir, resumir y escribir con inteligencia artificial, sin internet, en Tails.
+
+CÓMO USARLO
+1. Inicie Tails. Si quiere guardar cosas, desbloquee su Almacenamiento Persistente.
+2. Conecte esta memoria. Ábrala en Archivos: aparece como MORRAL.
+3. Haga doble clic en «Abrir Morral». Si Tails pregunta, elija «Confiar y ejecutar».
+   Si se abre como texto: clic derecho en «abrir-morral» > «Ejecutar como un programa».
+4. Espere uno o dos minutos mientras carga el modelo.
+5. Elija qué hacer, pegue o abra un texto y pulse «Hacer».
+
+Para no necesitar esta memoria la próxima vez, pulse «Guardar Morral en mi Tails».
+Morral queda en el menú de Aplicaciones. (Hay que tener desbloqueado el Almacenamiento
+Persistente, y para que siga en el menú, activar «Dotfiles» en su configuración.)
+
+Si no abre: Aplicaciones > Utilidades > Consola, y escriba
+    sh /media/amnesia/MORRAL/abrir-morral
+
+LO QUE HAY QUE SABER
+- Es un prototipo. Pruébelo primero con textos inventados.
+- No usa internet. Lo que escribe se queda en esta computadora y se borra al apagar Tails,
+  salvo lo que guarde en el Almacenamiento Persistente.
+- El modelo puede equivocarse, inventar o suavizar lo que dice un texto. Revise siempre.
+- No protege de alguien que mire la pantalla ni de una computadora intervenida.
+- Necesita una computadora con 8 GB de memoria o más.
+- palabras.txt: las palabras del grupo que no se deben traducir, o cómo traducirlas.
+
+------------------------------------------------------------------------------------------
+
+MORRAL COMÚN
+Translate, summarize and write with AI, without internet, on Tails.
+
+HOW TO USE IT
+1. Start Tails. To keep anything, unlock your Persistent Storage.
+2. Plug in this stick and open it in Files: it shows as MORRAL.
+3. Double-click "Abrir Morral". If Tails asks, choose "Trust and Launch".
+   If it opens as text: right-click "abrir-morral" > "Run as a Program".
+4. Wait a minute or two while the model loads.
+5. Pick a task, paste or open a text, and press "Hacer / Go".
+
+So you don't need this stick next time, press "Keep Morral in my Tails". Morral then shows
+in the Applications menu. (The Persistent Storage must be unlocked; turn on Dotfiles in its
+settings to keep the menu entry after restarting.)
+
+If it won't open: Applications > Utilities > Console, and type
+    sh /media/amnesia/MORRAL/abrir-morral
+
+GOOD TO KNOW
+- It is a prototype. Try it with invented texts first.
+- It never uses the internet. What you write stays on this computer and is erased when Tails
+  shuts down, except what you save in the Persistent Storage.
+- The model can be wrong, make things up, or soften what a text says. Always check.
+- It does not protect against someone watching the screen or a compromised computer.
+- It needs a computer with 8 GB of memory or more.
+- palabras.txt: the group's words that must not be translated, or how to translate them.
