@@ -148,3 +148,28 @@ def test_an_addon_for_another_model_is_not_loaded(root, tmp_path, monkeypatch):
         win.engine.stop()
         win.destroy()
         GLib.idle_add(lambda: None)
+
+
+def test_an_addon_that_crashes_the_engine_leaves_morral_working_without_it(root, tmp_path, monkeypatch):
+    import json
+    monkeypatch.setenv("MORRAL_PERSISTENT", str(tmp_path / "no-persistent"))
+    config = json.loads((root / "morral.json").read_text())
+    (root / "morral.json").write_text(json.dumps(config | {"base": "Qwen/Qwen3-4B"}))
+    from morral.group import Group
+    from morral.window import Window
+    win = Window(root)
+    win.connect("destroy", lambda *_: None)
+    try:
+        assert pump(lambda: win.go.get_sensitive())
+        manifest = {"group": "Barrio", "made": "2026-12-12", "documents": [], "addons": [
+            {"file": "complementos/jmx_Latn-1.gguf", "language": "jmx_Latn", "id": "1", "base": "Qwen/Qwen3-4B", "into": "es"}]}
+        win.set_group(Group({"manifest.json": json.dumps(manifest).encode(), "complementos/jmx_Latn-1.gguf": b"GGUF-CRASH"}))
+        assert pump(lambda: "No se pudo cargar" in win.status.get_text() and win.go.get_sensitive()), win.status.get_text()
+        assert win.addon is None and not win.use_addon.get_visible()
+        win.input.get_buffer().set_text("hola")
+        win.go.clicked()
+        assert pump(lambda: "ECO:" in win.text(win.output) and win.go.get_sensitive())
+    finally:
+        win.engine.stop()
+        win.destroy()
+        GLib.idle_add(lambda: None)

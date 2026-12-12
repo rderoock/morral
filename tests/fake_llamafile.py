@@ -1,4 +1,5 @@
 """Stands in for llamafile --server in tests: same flags, same /health and streamed chat API."""
+import os
 import json
 import sys
 from http.server import BaseHTTPRequestHandler
@@ -12,7 +13,10 @@ loras = args[args.index("--lora-scaled") + 1].split(",") if "--lora-scaled" in a
 for item in loras:
     path, _, scale = item.rpartition(":")
     assert scale == "0.0", item                     # every add-on starts switched off
-    assert open(path, "rb").read(4) == b"GGUF", path
+    data = open(path, "rb").read()
+    assert data[:4] == b"GGUF", path
+    if b"CRASH" in data:                             # what llamafile 0.10.7 does on the CI fixture: dies without a word
+        os._exit(139)
 
 
 class Server(ThreadingMixIn, UnixStreamServer):
