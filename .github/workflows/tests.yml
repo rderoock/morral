@@ -46,6 +46,15 @@ jobs:
           curl -fsSL -o /tmp/llamafile "$url"
           echo "$digest  /tmp/llamafile" | sha256sum -c -
           chmod +x /tmp/llamafile
+      - name: Where does the add-on load? (diagnostic; exit 124 means it stayed up)
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/m /tmp/a && cp tests/fixtures/tiny-base.gguf /tmp/m/ && cp tests/fixtures/tiny-addon.gguf /tmp/m/ && cp tests/fixtures/tiny-addon.gguf /tmp/a/
+          try() { echo "--- $1"; shift; timeout 20 sh /tmp/llamafile --server "$@" --host /tmp/x.sock -c 512 2>&1 | tail -6 | cut -c1-200; echo "exit ${PIPESTATUS[0]}"; }
+          try "confined, no add-on" --confine-reads -m /tmp/m/tiny-base.gguf
+          try "confined, add-on beside the model" --confine-reads -m /tmp/m/tiny-base.gguf --lora-scaled /tmp/m/tiny-addon.gguf:0.0
+          try "confined, add-on elsewhere" --confine-reads -m /tmp/m/tiny-base.gguf --lora-scaled /tmp/a/tiny-addon.gguf:0.0
+          try "not confined, add-on elsewhere" -m /tmp/m/tiny-base.gguf --lora-scaled /tmp/a/tiny-addon.gguf:0.0
       - run: PYTHONPATH=.:vendor MORRAL_LLAMAFILE=/tmp/llamafile python3 -m pytest -q -s tests/test_llamafile_addon.py
 
   real-model:
