@@ -55,6 +55,10 @@ jobs:
           try "confined, add-on beside the model" --confine-reads -m /tmp/m/tiny-base.gguf --lora-scaled /tmp/m/tiny-addon.gguf:0.0
           try "confined, add-on elsewhere" --confine-reads -m /tmp/m/tiny-base.gguf --lora-scaled /tmp/a/tiny-addon.gguf:0.0
           try "not confined, add-on elsewhere" -m /tmp/m/tiny-base.gguf --lora-scaled /tmp/a/tiny-addon.gguf:0.0
+          try "--lora, scale 1" -m /tmp/m/tiny-base.gguf --lora /tmp/a/tiny-addon.gguf
+          try "--lora, no flash attention" -m /tmp/m/tiny-base.gguf --lora /tmp/a/tiny-addon.gguf -fa off
+          try "--lora, no mmap" -m /tmp/m/tiny-base.gguf --lora /tmp/a/tiny-addon.gguf --no-mmap
+          sh /tmp/llamafile --version 2>&1 | head -3
       - run: PYTHONPATH=.:vendor MORRAL_LLAMAFILE=/tmp/llamafile python3 -m pytest -q -s tests/test_llamafile_addon.py
 
   real-model:
