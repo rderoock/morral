@@ -45,6 +45,8 @@ Morral nunca usa la red, y el aislamiento de llamafile bloquea cualquier conexi�
 
 ## Estado
 
-Prototipo. Pruébelo con textos inventados o públicos hasta que se haya probado en Tails y alguien de fuera lo haya revisado. Falta probarlo en una memoria de Tails real: si llamafile arranca y se aísla en Tails, qué pregunta Tails al hacer doble clic en «Abrir Morral», y cuánto tarda en una computadora común de 8 GB.
+Prototipo. Pruébelo con textos inventados o públicos hasta que se haya probado en Tails y alguien de fuera lo haya revisado. Falta probarlo en una memoria de Tails real: si llamafile arranca y se aísla en Tails, qué pregunta Tails al hacer doble clic en «Abrir Morral», y cuánto tarda en una computadora común de 8 GB, y si `gpg` y `ssh-keygen` funcionan en Tails como en Debian 13.
+
+Dictar con el modelo de voz propio del grupo está planeado, pero espera esa prueba. Omnilingual necesita fairseq2n, que solo se publica para Python 3.10 a 3.12, y Tails 7 trae Python 3.13. Morral tendría que llevar su propio Python, torch y el modelo, unos 2.5 GB, y correrlos desde el Almacenamiento Persistente. Los paquetes ya pueden llevar los modelos de voz del grupo, así que el formato no cambia.
 
 AGPL-3.0-or-later (ver LICENSE).

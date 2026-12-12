@@ -50,6 +50,9 @@ Prototype. Try it with invented or public texts until it has been tested on Tail
 1. Does llamafile start and sandbox itself on Tails, both from the stick and from a copy in memory?
 2. Does double-clicking "Abrir Morral" run it, and what does Tails ask first?
 3. How long does the model take to load and answer on an ordinary 8 GB laptop?
+4. Do `gpg` and `ssh-keygen` behave on Tails as they do on Debian 13, for packages and signatures?
+
+Dictation with the group's own speech model is planned but waits for that test. Omnilingual needs fairseq2n, which is published only for Python 3.10 to 3.12, and Tails 7 has Python 3.13. Morral would have to carry its own Python, torch and the model, about 2.5 GB, and run them from the Persistent Storage. Packages can already hold the group's speech models, so the format won't change.
 
 ```
 PYTHONPATH=.:vendor xvfb-run python3 -m pytest tests/
