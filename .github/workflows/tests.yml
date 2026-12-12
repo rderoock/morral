@@ -32,6 +32,22 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - run: PYTHONPATH=.:vendor xvfb-run -a python3 -m pytest -q tests/
 
+  addon-with-llamafile:
+    # The real llamafile, a tiny model and a tiny add-on: is the add-on loaded off, and switched on per request?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - run: sudo apt-get update && sudo apt-get install -y python3-pytest
+        timeout-minutes: 15
+      - name: llamafile, checked against the digest in scripts/models.txt
+        run: |
+          read -r name file url digest _ < <(grep '^engine ' scripts/models.txt)
+          curl -fsSL -o /tmp/llamafile "$url"
+          echo "$digest  /tmp/llamafile" | sha256sum -c -
+          chmod +x /tmp/llamafile
+      - run: PYTHONPATH=.:vendor MORRAL_LLAMAFILE=/tmp/llamafile python3 -m pytest -q -s tests/test_llamafile_addon.py
+
   real-model:
     # Manual: build a stick folder with the real llamafile and model, and run each task.
     if: github.event_name == 'workflow_dispatch'

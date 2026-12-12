@@ -81,3 +81,70 @@ def test_group_package_adds_words_and_documents(root, tmp_path, monkeypatch):
         win.engine.stop()
         win.destroy()
         GLib.idle_add(lambda: None)
+
+
+def test_a_group_addon_loads_and_a_tick_switches_it_on(root, tmp_path, monkeypatch):
+    import json
+    monkeypatch.setenv("MORRAL_PERSISTENT", str(tmp_path / "no-persistent"))
+    config = json.loads((root / "morral.json").read_text())
+    (root / "morral.json").write_text(json.dumps(config | {"base": "Qwen/Qwen3-4B"}))
+    from morral.group import Group
+    from morral.window import Window
+    win = Window(root)
+    win.connect("destroy", lambda *_: None)
+    try:
+        assert pump(lambda: win.go.get_sensitive()) and not win.use_addon.get_visible()
+        manifest = {"group": "Barrio", "made": "2026-12-12", "documents": [], "addons": [
+            {"file": "complementos/jmx_Latn-1.gguf", "language": "jmx_Latn", "id": "1", "base": "Qwen/Qwen3-4B", "into": "es"}]}
+        win.set_group(Group({"manifest.json": json.dumps(manifest).encode(),
+                             "complementos/jmx_Latn-1.gguf": b"GGUF-addon"}))
+        assert pump(lambda: win.addon is not None and win.go.get_sensitive()), win.status.get_text()
+        assert win.use_addon.get_visible() and "jmx_Latn" in [row[1] for row in win.target.get_model()]
+
+        def translate(target="es"):
+            win.target.set_active_id(target)
+            win.input.get_buffer().set_text("ñuu savi")
+            win.go.clicked()
+            assert pump(lambda: "ECO:" in win.text(win.output) and win.go.get_sensitive())
+            return win.text(win.output)
+
+        assert "ADDON 0" in translate()                       # ticked: on
+        win.use_addon.set_active(False)
+        assert "ADDON" not in translate()                     # unticked: off
+        assert "ADDON 0" in translate("jmx_Latn")             # into the group's language: always on
+        win.task = "summary"
+        win.input.get_buffer().set_text("ñuu savi")
+        win.use_addon.set_active(True)
+        win.go.clicked()
+        assert pump(lambda: "ECO:" in win.text(win.output) and win.go.get_sensitive())
+        assert "ADDON" not in win.text(win.output)            # other tasks never use it
+        if os.environ.get("MORRAL_SHOTS"):
+            win.on_task(None, "translate")
+            pump(lambda: False, timeout=1)
+            shot(win, os.path.join(os.environ["MORRAL_SHOTS"], "window-addon.png"))
+    finally:
+        win.engine.stop()
+        win.destroy()
+        GLib.idle_add(lambda: None)
+
+
+def test_an_addon_for_another_model_is_not_loaded(root, tmp_path, monkeypatch):
+    import json
+    monkeypatch.setenv("MORRAL_PERSISTENT", str(tmp_path / "no-persistent"))
+    config = json.loads((root / "morral.json").read_text())
+    (root / "morral.json").write_text(json.dumps(config | {"base": "mistralai/Ministral-3-3B"}))
+    from morral.group import Group
+    from morral.window import Window
+    win = Window(root)
+    win.connect("destroy", lambda *_: None)
+    try:
+        assert pump(lambda: win.go.get_sensitive())
+        manifest = {"group": "Barrio", "made": "2026-12-12", "documents": [], "addons": [
+            {"file": "complementos/jmx_Latn-1.gguf", "language": "jmx_Latn", "id": "1", "base": "Qwen/Qwen3-4B", "into": "es"}]}
+        win.set_group(Group({"manifest.json": json.dumps(manifest).encode(), "complementos/jmx_Latn-1.gguf": b"GGUF"}))
+        assert win.addon is None and not win.use_addon.get_visible()
+        assert "otro modelo de texto" in win.status.get_text()
+    finally:
+        win.engine.stop()
+        win.destroy()
+        GLib.idle_add(lambda: None)

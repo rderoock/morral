@@ -8,6 +8,11 @@ args = sys.argv[1:]
 sock = args[args.index("--host") + 1]
 assert sock.endswith(".sock") and "--port" not in args          # no network port, ever
 assert "--server" in args and "--confine-reads" in args and "-m" in args
+loras = args[args.index("--lora-scaled") + 1].split(",") if "--lora-scaled" in args else []
+for item in loras:
+    path, _, scale = item.rpartition(":")
+    assert scale == "0.0", item                     # every add-on starts switched off
+    assert open(path, "rb").read(4) == b"GGUF", path
 
 
 class Server(ThreadingMixIn, UnixStreamServer):
@@ -27,7 +32,8 @@ class Handler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         user = body["messages"][1]["content"]
         system = body["messages"][0]["content"]
-        reply = f"<think>\n\n</think>\n\nECO: {user[:60]} | {system[:20]}"
+        on = [x["id"] for x in body.get("lora", []) if x["scale"] > 0]
+        reply = f"<think>\n\n</think>\n\nECO: {user[:60]} | {system[:20]}" + (f" | ADDON {on[0]}" if on else "")
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()

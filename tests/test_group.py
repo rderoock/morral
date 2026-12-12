@@ -45,3 +45,20 @@ def test_kept_package_loses_minutes_on_their_date(tmp_path, monkeypatch):
     assert gone == ["documentos/a.md"] and later.documents == []
     assert b"Acuerdos" not in (installed / group.KEPT).read_bytes()
     assert later.words
+
+
+def test_only_addons_for_this_sticks_model_are_offered(root, tmp_path, monkeypatch):
+    monkeypatch.setenv("MORRAL_PERSISTENT", str(tmp_path / "persistent"))
+    files = {"complementos/jmx_Latn-1.gguf": b"GGUF-one", "complementos/ood_Latn-2.gguf": b"GGUF-two"}
+    manifest = {"format": package.FORMAT, "group": "Barrio", "made": "2026-12-12", "documents": [], "speech": [],
+                "words": None, "addons": [
+                    {"file": "complementos/jmx_Latn-1.gguf", "language": "jmx_Latn", "id": "1", "base": "Qwen/Qwen3-4B", "into": "es"},
+                    {"file": "complementos/ood_Latn-2.gguf", "language": "ood_Latn", "id": "2", "base": "other/model", "into": "es"}]}
+    files["manifest.json"] = json.dumps(manifest).encode()
+    files["carta.md"] = b"rules"
+    files["SHA256SUMS"] = package.sums(files)
+    path = tmp_path / "barrio.comun"
+    path.write_bytes(package.encrypt(package.pack(files), "bako-mire"))
+    g, _ = group.open_package(root, path, "bako-mire", dt.date(2026, 12, 12))
+    assert [a["id"] for a in g.addons_for("Qwen/Qwen3-4B")] == ["1"]
+    assert g.addons_for("other/model")[0]["id"] == "2" and g.addons_for(None) == []

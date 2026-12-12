@@ -36,7 +36,9 @@ def catalog() -> dict[str, dict]:
         if not line.strip() or line.startswith("#"):
             continue
         name, file, url, digest, *args = line.split()
-        out[name] = {"file": file, "url": url, "sha256": digest, "args": args}
+        base = next((a[len("base="):] for a in args if a.startswith("base=")), None)
+        out[name] = {"file": file, "url": url, "sha256": digest, "base": base,
+                     "args": [a for a in args if not a.startswith("base=")]}
     return out
 
 
@@ -90,6 +92,8 @@ def assemble(out: Path, model_name: str, words: Path | None = None, sign: Path |
     (out / "Abrir Morral.desktop").chmod(0o755)
     config = {"name": model_name, "engine": engine.name, "model": model.name, "context": 8192,
               "args": items[model_name]["args"], "no_think": model_name == "qwen3-4b"}
+    if items[model_name]["base"]:
+        config["base"] = items[model_name]["base"]
     (out / "morral.json").write_text(json.dumps(config, indent=1) + "\n")
     for old in ("SHA256SUMS", "SHA256SUMS.sig", "allowed_signers"):
         (out / old).unlink(missing_ok=True)

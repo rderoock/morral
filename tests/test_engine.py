@@ -71,3 +71,21 @@ def test_the_terminal_version_works_without_a_window(root):
                           input=feed, capture_output=True, text=True, timeout=60)
     assert "ECO: La asamblea acordó" in done.stdout, done.stdout + done.stderr
     assert not list(root.rglob("__pycache__"))            # nothing written to the stick
+
+
+def test_addons_load_switched_off_and_a_request_switches_one_on(root):
+    engine = Engine(root, place.config(root))
+    assert engine.base is None
+    engine.start(timeout=30, addons={"complementos/jmx_Latn-x.gguf": b"GGUF-addon"})
+    try:
+        [path] = engine.addons
+        assert path.read_bytes() == b"GGUF-addon"
+        assert oct(path.stat().st_mode & 0o777) == "0o600" and oct(path.parent.stat().st_mode & 0o777) == "0o700"
+        system, user, _ = messages("translate", "ñuu savi", "es")
+        assert "ADDON" not in "".join(engine.chat(system, user))                  # off unless a request says so
+        assert "ADDON 0" in "".join(engine.chat(system, user, addon=0))
+        assert "ADDON" not in "".join(engine.chat(system, user, addon=3))         # no such add-on: ignored
+    finally:
+        folder = path.parent
+        engine.stop()
+    assert not folder.exists() and engine.addons == []

@@ -52,6 +52,8 @@ class Window(Gtk.Window):
         self.stick_words = read_words(root / "palabras.txt")
         self.words = list(self.stick_words)
         self.group = None
+        self.addon: dict | None = None        # the group's translation add-on, once loaded into the model
+        self.engine_lock = threading.Lock()   # the model starts, and restarts with an add-on, one at a time
         self.task = "translate"
         self.stopping = False
         self.set_default_size(1000, 680)
@@ -80,9 +82,11 @@ class Window(Gtk.Window):
         for code in TARGETS:
             self.target.append(code, target_name(code))
         self.target.set_active_id("en")
+        self.use_addon = Gtk.CheckButton()
         self.question = Gtk.Entry(hexpand=True, placeholder_text="Su pregunta / Your question")
         self.options.pack_start(self.target_label, False, False, 0)
         self.options.pack_start(self.target, False, False, 0)
+        self.options.pack_start(self.use_addon, False, False, 0)
         self.options.pack_start(self.question, True, True, 0)
         box.pack_start(self.options, False, False, 0)
 
@@ -137,6 +141,7 @@ class Window(Gtk.Window):
         self.show_all()
         self.keep.set_visible(not place.running_installed(root))
         self.docs.set_visible(False)
+        self.use_addon.set_no_show_all(True)
         self.on_task(first, "translate")
         self.busy(True)
         self.say("Cargando el modelo. Puede tardar uno o dos minutos.", "Loading the model. It can take a minute or two.")
@@ -171,13 +176,47 @@ class Window(Gtk.Window):
     # -- events --------------------------------------------------------------------
 
     def load(self) -> None:
-        try:
-            self.engine.start()
-        except EngineError as exc:
-            GLib.idle_add(self.say, str(exc))
-            return
+        with self.engine_lock:
+            try:
+                self.engine.start()
+            except EngineError as exc:
+                GLib.idle_add(self.say, str(exc))
+                return
         GLib.idle_add(self.say, "Listo.", "Ready.")
         GLib.idle_add(self.busy, False)
+
+    def load_addon(self, entry: dict, data: bytes) -> None:
+        """The add-on is loaded when the model starts, so the model starts again with it, switched off."""
+        GLib.idle_add(self.busy, True)
+        GLib.idle_add(self.say, "Cargando el complemento de traducción del grupo…", "Loading the group's translation add-on…")
+        with self.engine_lock:
+            try:
+                self.engine.stop()
+                self.engine.start(addons={entry["file"]: data})
+            except EngineError as exc:
+                GLib.idle_add(self.say, f"No se pudo cargar el complemento / Could not load the add-on: {exc}")
+                try:
+                    self.engine.stop()
+                    self.engine.start()
+                except EngineError as again:
+                    GLib.idle_add(self.say, str(again))
+                    return
+                GLib.idle_add(self.busy, False)
+                return
+        GLib.idle_add(self.addon_ready, entry)
+        GLib.idle_add(self.busy, False)
+
+    def addon_ready(self, entry: dict) -> None:
+        code = entry["language"]
+        self.addon = entry
+        name = target_name(code)
+        if self.target.get_model() is not None and code not in [row[1] for row in self.target.get_model()]:
+            self.target.append(code, name)
+        self.use_addon.set_label("Complemento del grupo / Group add-on")
+        self.use_addon.set_active(True)
+        self.on_task(None, self.task)
+        self.say(f"Complemento de traducción listo: {name}. Si el texto o la traducción está en esa lengua, déjelo marcado.",
+                 f"Translation add-on ready: {name}. If the text or the translation is in that language, leave it ticked.")
 
     def on_task(self, widget, tid: str) -> None:
         if widget is not None and not widget.get_active():
@@ -186,6 +225,7 @@ class Window(Gtk.Window):
         self.target_label.set_visible(tid == "translate")
         self.target.set_visible(tid == "translate")
         self.question.set_visible(tid == "ask")
+        self.use_addon.set_visible(tid == "translate" and self.addon is not None)
 
     def on_go(self, *_) -> None:
         text, question = self.text(self.input).strip(), self.question.get_text().strip()
@@ -195,17 +235,20 @@ class Window(Gtk.Window):
         if self.task != "ask" and not text:
             self.say("Pegue o abra un texto primero.", "Paste or open a text first.")
             return
-        system, user, cut = messages(self.task, text, self.target.get_active_id() or "en", question, self.words)
+        target = self.target.get_active_id() or "en"
+        system, user, cut = messages(self.task, text, target, question, self.words)
+        use = (0 if self.task == "translate" and self.addon is not None
+               and (self.use_addon.get_active() or target == self.addon["language"]) else None)
         self.output.get_buffer().set_text("")
         self.stopping = False
         self.busy(True, running=True)
         self.say("Escribiendo…" + (" (Texto muy largo: se usa solo el principio.)" if cut else ""),
                  "Writing…" + (" (Very long text: only the beginning is used.)" if cut else ""))
-        threading.Thread(target=self.run, args=(system, user), daemon=True).start()
+        threading.Thread(target=self.run, args=(system, user, use), daemon=True).start()
 
-    def run(self, system: str, user: str) -> None:
+    def run(self, system: str, user: str, addon: int | None = None) -> None:
         try:
-            for piece in self.engine.chat(system, user, stop=lambda: self.stopping):
+            for piece in self.engine.chat(system, user, stop=lambda: self.stopping, addon=addon):
                 GLib.idle_add(self.append, piece)
             GLib.idle_add(self.say, "Listo. Revise el resultado antes de usarlo.",
                           "Done. Check the result before you use it.")
@@ -244,6 +287,13 @@ class Window(Gtk.Window):
         self.docs.set_active_id("")
         self.docs.set_visible(bool(group.documents))
         self.say(*group.summary())
+        fits = group.addons_for(self.engine.base)
+        if fits and self.addon is None:
+            entry = fits[0]
+            threading.Thread(target=self.load_addon, args=(entry, group.files[entry["file"]]), daemon=True).start()
+        elif group.manifest.get("addons") and not fits:
+            self.status_add("El paquete trae un complemento de traducción, pero es para otro modelo de texto que el de este Morral.",
+                            "The package has a translation add-on, but for a different text model than this Morral's.")
 
     def on_document(self, *_) -> None:
         path = self.docs.get_active_id()

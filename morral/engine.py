@@ -63,6 +63,8 @@ class Engine:
         self.socket = ""
         self._private: Path | None = None
         self._ram_copy: Path | None = None
+        self._addons: Path | None = None
+        self.addons: list[Path] = []      # translation add-ons loaded switched off; a request can switch one on
 
     @property
     def model(self) -> Path:
@@ -96,7 +98,22 @@ class Engine:
         self._ram_copy = ram
         return copy
 
-    def start(self, timeout: float = 300) -> None:
+    @property
+    def base(self) -> str | None:
+        """The Hugging Face model this stick's model was made from: an add-on must have been trained on it."""
+        return self.config.get("base")
+
+    def start(self, timeout: float = 300, addons: dict[str, bytes] | None = None) -> None:
+        """Start the model. `addons` (name -> GGUF bytes) are written to a private folder in memory and
+        loaded switched off."""
+        if addons:
+            self._addons = Path(tempfile.mkdtemp(prefix="morral-addons-"))     # mode 0700: this user only
+            for name, data in addons.items():
+                path = self._addons / f"{len(self.addons)}.gguf"
+                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                with os.fdopen(fd, "wb") as f:
+                    f.write(data)
+                self.addons.append(path)
         problems = self.check()
         if problems:
             raise EngineError(" ".join(problems))
@@ -107,6 +124,8 @@ class Engine:
         cmd = ["sh", str(self._runnable()), "--server", "--confine-reads", "-m", str(self.model),
                "--host", self.socket, "-c", str(self.config.get("context", 8192)), "-t", threads,
                *self.config.get("args", [])]
+        if self.addons:
+            cmd += ["--lora-scaled", ",".join(f"{p}:0.0" for p in self.addons)]
         self.log("starting: " + " ".join(cmd))
         self.proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                      stderr=subprocess.PIPE, start_new_session=True)
@@ -132,14 +151,19 @@ class Engine:
         except OSError:
             return False
 
-    def chat(self, system: str, user: str, max_tokens: int = 1500, temperature: float = 0.3, stop=None):
-        """Stream the reply, piece by piece. `stop()` returning True ends it early."""
+    def chat(self, system: str, user: str, max_tokens: int = 1500, temperature: float = 0.3, stop=None,
+             addon: int | None = None):
+        """Stream the reply, piece by piece. `stop()` returning True ends it early. `addon` is the position
+        of a loaded translation add-on to switch on for this request alone."""
         if self.config.get("no_think"):
             system += " /no_think"
-        body = json.dumps({
+        request = {
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "temperature": temperature, "max_tokens": max_tokens, "stream": True,
-        }).encode()
+        }
+        if addon is not None and 0 <= addon < len(self.addons):
+            request["lora"] = [{"id": addon, "scale": 1.0}]
+        body = json.dumps(request).encode()
         resp = self._request("POST", "/v1/chat/completions", body)
         if resp.status != 200:
             raise EngineError(f"El modelo respondió con un error {resp.status}. / The model answered {resp.status}.")
@@ -176,3 +200,6 @@ class Engine:
         if self._ram_copy:
             shutil.rmtree(self._ram_copy, ignore_errors=True)
             self._ram_copy = None
+        if self._addons:
+            shutil.rmtree(self._addons, ignore_errors=True)
+            self._addons, self.addons = None, []

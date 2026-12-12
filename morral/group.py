@@ -1,4 +1,4 @@
-"""The group's package from Sala: its words, approved minutes and speech models, as its charter allows.
+"""The group's package from Sala: its words, approved minutes, speech models and translation add-ons, as its charter allows.
 
 Opened with the passphrase Sala showed. If Morral is kept in the Persistent Storage, the opened package
 is kept there too (Tails encrypts that storage); otherwise it lives in memory until Morral closes.
@@ -40,6 +40,10 @@ class Group:
     @property
     def documents(self) -> list[dict]:
         return list(self.manifest.get("documents", []))
+
+    def addons_for(self, base: str | None) -> list[dict]:
+        """Translation add-ons in the package that were trained on `base`, the text model on this stick."""
+        return [a for a in self.manifest.get("addons", []) if base and a.get("base") == base and a["file"] in self.files]
 
     def text(self, path: str) -> str:
         return self.files[path].decode("utf-8", "replace")

@@ -24,7 +24,7 @@ LO QUE HAY QUE SABER
 - No protege de alguien que mire la pantalla ni de una computadora intervenida.
 - Necesita una computadora con 8 GB de memoria o más.
 - palabras.txt: las palabras del grupo que no se deben traducir, o cómo traducirlas.
-- «Paquete del grupo…» abre el archivo .comun que hizo Sala, con la clave que mostró.
+- «Paquete del grupo…» abre el archivo .comun que hizo Sala, con la clave que mostró. Si trae un complemento de traducción para este modelo, aparece la casilla «Complemento del grupo».
   Las actas se borran en la fecha que fijó la carta del grupo.
 
 ------------------------------------------------------------------------------------------

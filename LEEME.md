@@ -14,7 +14,9 @@ La memoria lleva llamafile de Mozilla, un solo programa que corre un modelo en e
 
 ## El paquete del grupo
 
-Un grupo que usa Sala puede dejar que sus integrantes lleven parte de lo que guarda: sus palabras, sus actas aprobadas, sus propios modelos de voz. La regla `carry` de la carta decide qué, por votación. La facilitación hace un archivo cifrado en Sala; «Paquete del grupo…» en Morral lo abre con la clave que mostró Sala. Desde entonces las palabras del grupo se usan en cada tarea, y sus actas aparecen en «Documentos del grupo», listas para «Preguntar sobre un texto».
+Un grupo que usa Sala puede dejar que sus integrantes lleven parte de lo que guarda: sus palabras, sus actas aprobadas, sus propios modelos de voz y un complemento de traducción que el grupo probó y eligió. La regla `carry` de la carta decide qué, por votación. La facilitación hace un archivo cifrado en Sala; «Paquete del grupo…» en Morral lo abre con la clave que mostró Sala. Desde entonces las palabras del grupo se usan en cada tarea, y sus actas aparecen en «Documentos del grupo», listas para «Preguntar sobre un texto».
+
+Si el paquete trae un complemento de traducción hecho para el mismo modelo de texto que tiene esta memoria, Morral reinicia su motor una vez para cargarlo y muestra una casilla, «Complemento del grupo». Solo se usa al traducir, con la casilla marcada o cuando el idioma de destino es el del grupo. Un complemento hecho para otro modelo se ignora y la línea de estado lo dice. llamafile solo carga complementos al arrancar, por eso el reinicio. Una tarea manual de CI prueba el llamafile real con un complemento diminuto; no se ha probado en Tails.
 
 Si Morral está guardado en el Almacenamiento Persistente, el paquete se guarda ahí también. Si no, desaparece al cerrar Morral. Cada acta se borra en la fecha que fijó la carta del grupo, la próxima vez que Morral arranca. Cualquiera puede copiar un documento antes; el grupo confía en las personas a quienes da un paquete.
 

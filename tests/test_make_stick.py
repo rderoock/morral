@@ -48,3 +48,17 @@ def test_a_wrong_download_is_refused(tmp_path):
                           capture_output=True, text=True, timeout=60)
     assert done.returncode != 0 and "does not match its pinned fingerprint" in done.stderr
     assert not (cache / "llamafile-test").exists()
+
+
+def test_a_model_line_can_name_the_model_an_addon_must_match(tmp_path, monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("make_stick", REPO / "scripts" / "make_stick.py")
+    make_stick = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(make_stick)
+    listing = tmp_path / "models.txt"
+    listing.write_text("m1  a.gguf  http://x/a  " + "0" * 64 + "  --ctx-size 2048  base=Qwen/Qwen3-4B\n"
+                       "m2  b.gguf  http://x/b  " + "1" * 64 + "\n")
+    monkeypatch.setenv("MORRAL_MODELS", str(listing))
+    items = make_stick.catalog()
+    assert items["m1"]["base"] == "Qwen/Qwen3-4B" and items["m1"]["args"] == ["--ctx-size", "2048"]
+    assert items["m2"]["base"] is None and items["m2"]["args"] == []
