@@ -10,6 +10,7 @@ import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import GLib, Gtk  # noqa: E402
 
+from . import group as groups  # noqa: E402
 from . import place  # noqa: E402
 from .engine import Engine, EngineError  # noqa: E402
 from .tasks import TARGETS, TASKS, messages, read_words, target_name  # noqa: E402
@@ -48,7 +49,9 @@ class Window(Gtk.Window):
         super().__init__(title="Morral Común")
         self.root = root
         self.engine = engine or Engine(root, place.config(root))
-        self.words = read_words(root / "palabras.txt")
+        self.stick_words = read_words(root / "palabras.txt")
+        self.words = list(self.stick_words)
+        self.group = None
         self.task = "translate"
         self.stopping = False
         self.set_default_size(1000, 680)
@@ -90,6 +93,12 @@ class Window(Gtk.Window):
         opener = button("Abrir archivo…", "Open file…")
         opener.connect("clicked", self.on_open)
         top.pack_end(opener, False, False, 0)
+        pack = button("Paquete del grupo…", "Group package…")
+        pack.connect("clicked", self.on_package)
+        top.pack_end(pack, False, False, 0)
+        self.docs = Gtk.ComboBoxText()
+        self.docs.connect("changed", self.on_document)
+        top.pack_end(self.docs, False, False, 0)
         left.pack_start(top, False, False, 0)
         scroll, self.input = text_area(True)
         left.pack_start(scroll, True, True, 0)
@@ -127,6 +136,7 @@ class Window(Gtk.Window):
 
         self.show_all()
         self.keep.set_visible(not place.running_installed(root))
+        self.docs.set_visible(False)
         self.on_task(first, "translate")
         self.busy(True)
         self.say("Cargando el modelo. Puede tardar uno o dos minutos.", "Loading the model. It can take a minute or two.")
@@ -134,6 +144,16 @@ class Window(Gtk.Window):
             self.say("Esta computadora tiene poca memoria libre; el modelo puede no cargar.",
                      "This computer has little free memory; the model may not load.")
         threading.Thread(target=self.load, daemon=True).start()
+        try:
+            kept, gone = groups.load_kept(root)
+        except Exception as exc:  # a damaged copy: say so, don't stop Morral
+            kept, gone = None, []
+            self.say(f"No se pudo leer el paquete guardado / Could not read the kept package: {exc}")
+        if kept:
+            self.set_group(kept)
+        if gone:
+            self.say(f"Se borraron {len(gone)} actas que llegaron a su fecha de borrado.",
+                     f"{len(gone)} minutes reached their deletion date and were deleted.")
 
     # -- helpers -----------------------------------------------------------------
 
@@ -212,6 +232,66 @@ class Window(Gtk.Window):
             except OSError as exc:
                 self.say(str(exc))
         dialog.destroy()
+
+    def set_group(self, group) -> None:
+        self.group = group
+        own = {w.term.casefold() for w in group.words}
+        self.words = group.words + [w for w in self.stick_words if w.term.casefold() not in own]
+        self.docs.remove_all()
+        self.docs.append("", "Documentos del grupo / Group documents")
+        for doc in group.documents:
+            self.docs.append(doc["file"], doc["title"] + (f"  ({doc['delete_after']})" if doc.get("delete_after") else ""))
+        self.docs.set_active_id("")
+        self.docs.set_visible(bool(group.documents))
+        self.say(*group.summary())
+
+    def on_document(self, *_) -> None:
+        path = self.docs.get_active_id()
+        if self.group and path:
+            self.input.get_buffer().set_text(self.group.text(path))
+
+    def on_package(self, *_) -> None:
+        dialog = Gtk.FileChooserDialog(title="Paquete del grupo / Group package", parent=self,
+                                       action=Gtk.FileChooserAction.OPEN)
+        dialog.add_buttons("Cancelar", Gtk.ResponseType.CANCEL, "Abrir", Gtk.ResponseType.OK)
+        only = Gtk.FileFilter()
+        only.set_name("Paquete de Común (.comun)")
+        only.add_pattern("*.comun")
+        dialog.add_filter(only)
+        path = dialog.get_filename() if dialog.run() == Gtk.ResponseType.OK else None
+        dialog.destroy()
+        if not path:
+            return
+        ask = Gtk.Dialog(title="Clave / Passphrase", transient_for=self, modal=True)
+        ask.add_buttons("Cancelar", Gtk.ResponseType.CANCEL, "Abrir", Gtk.ResponseType.OK)
+        ask.set_default_response(Gtk.ResponseType.OK)
+        area = ask.get_content_area()
+        area.set_spacing(8)
+        area.set_border_width(12)
+        area.add(label("La clave que mostró Sala al hacer el paquete", "The passphrase Sala showed when it made the package"))
+        entry = Gtk.Entry(visibility=False, activates_default=True, width_chars=40)
+        area.add(entry)
+        ask.show_all()
+        secret = entry.get_text() if ask.run() == Gtk.ResponseType.OK else ""
+        ask.destroy()
+        if not secret:
+            return
+        self.say("Abriendo el paquete…", "Opening the package…")
+
+        def work():
+            try:
+                group, kept = groups.open_package(self.root, Path(path), secret)
+            except Exception as exc:
+                GLib.idle_add(self.say, str(exc))
+                return
+            GLib.idle_add(self.set_group, group)
+            if not kept:
+                GLib.idle_add(self.status_add, "Solo por esta sesión: Morral no está guardado en su Tails.",
+                              "For this session only: Morral is not kept in your Tails.")
+        threading.Thread(target=work, daemon=True).start()
+
+    def status_add(self, es: str, en: str) -> None:
+        self.status.set_markup(self.status.get_label() + "\n" + both(es, en))
 
     def on_copy(self, *_) -> None:
         from gi.repository import Gdk

@@ -12,6 +12,12 @@ La memoria lleva llamafile de Mozilla, un solo programa que corre un modelo en e
 
 «Guardar Morral en mi Tails» copia todo al Almacenamiento Persistente, comprueba la copia con el SHA256SUMS de la memoria y agrega Morral al menú de Aplicaciones. Con la función Dotfiles de Tails activada, sigue en el menú después de reiniciar. Luego la memoria puede pasar a otra persona.
 
+## El paquete del grupo
+
+Un grupo que usa Sala puede dejar que sus integrantes lleven parte de lo que guarda: sus palabras, sus actas aprobadas, sus propios modelos de voz. La regla `carry` de la carta decide qué, por votación. La facilitación hace un archivo cifrado en Sala; «Paquete del grupo…» en Morral lo abre con la clave que mostró Sala. Desde entonces las palabras del grupo se usan en cada tarea, y sus actas aparecen en «Documentos del grupo», listas para «Preguntar sobre un texto».
+
+Si Morral está guardado en el Almacenamiento Persistente, el paquete se guarda ahí también. Si no, desaparece al cerrar Morral. Cada acta se borra en la fecha que fijó la carta del grupo, la próxima vez que Morral arranca. Cualquiera puede copiar un documento antes; el grupo confía en las personas a quienes da un paquete.
+
 ## Hacer memorias
 
 Las memorias deben salir de un grupo, igual que la carta de Sala. Quien las prepara elige el modelo y pone en la memoria las palabras del grupo: nombres, lugares y términos que el modelo debe dejar como están o traducir siempre de una forma.
@@ -35,7 +41,7 @@ En la prueba política de Sala (`scripts/politics.py` en comun), cada modelo res
 
 Morral nunca usa la red, y el aislamiento de llamafile bloquea cualquier conexión. El texto se queda en la memoria RAM salvo que alguien lo guarde, pero cualquiera frente a la pantalla puede leerlo, y la memoria USB muestra que Morral está ahí. No está hecho ni probado para resistir vigilancia dirigida: Tails no protege de una computadora intervenida, y nadie de fuera del proyecto ha revisado Morral. Lo que escribe es un borrador que hay que revisar, nunca el registro de una reunión, una detención o un abuso.
 
-`SHA256SUMS` detecta una copia dañada. No detecta una memoria alterada a propósito, porque quien cambia los archivos puede cambiar también la lista. Eso se resolvería con versiones firmadas, que todavía no hay.
+`SHA256SUMS` detecta una copia dañada. Una memoria hecha con `--sign ~/.ssh/llave` lleva también `SHA256SUMS.sig`. La primera vez que alguien guarda Morral, se anota la llave que firmó y se muestra su huella, para compararla con la que publica quien hizo la memoria. Después, una actualización solo se copia si la firmó la misma llave. Una memoria sin firma no se distingue de una alterada a propósito.
 
 ## Estado
 

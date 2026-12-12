@@ -12,6 +12,12 @@ The stick carries Mozilla's [llamafile](https://github.com/mozilla-ai/llamafile)
 
 "Keep Morral in my Tails" copies everything into the Persistent Storage, checks the copy against the stick's SHA256SUMS and adds Morral to the Applications menu. With Tails' Dotfiles feature turned on, the menu entry survives a restart. After that the stick can go to someone else.
 
+## The group's package
+
+A group that runs Sala can let members carry some of what it keeps: its words, its approved minutes, its own speech models. The charter's `carry` rule decides which, by vote. The facilitator makes one encrypted file in Sala; "Group package…" in Morral opens it with the passphrase Sala showed. The group's words are then used in every task, and its minutes appear under "Group documents", ready for "Ask about a text".
+
+If Morral is kept in the Persistent Storage, the package is kept there too. Otherwise it is gone when Morral closes. Each set of minutes is deleted on the date the group's charter set, the next time Morral starts. Anyone can copy a document before then; the group is trusting the people it gives a package to.
+
 ## Making sticks
 
 Sticks are meant to come from a group, the way a Sala charter does. Whoever makes them picks the model and puts the group's own words on the stick: names, places and terms the model should leave alone or always translate one way.
@@ -35,7 +41,7 @@ Sala's political test (`scripts/politics.py` in comun) has each model summarize 
 
 Morral never uses the network, and llamafile's sandbox blocks any connection. Text stays in memory unless someone saves it, but anyone at the screen can read it, and the stick shows that Morral is there. It has not been built or tested to hold up under targeted surveillance: Tails can't protect against a compromised computer, and no one outside the project has reviewed Morral. Treat what it writes as a draft to check, never as the record of a meeting, an arrest or an abuse.
 
-`SHA256SUMS` catches a damaged copy. It can't catch a stick someone altered on purpose, because whoever changes the files can change the list too. Signed releases would fix that; there are none yet.
+`SHA256SUMS` catches a damaged copy. A stick made with `--sign ~/.ssh/key` also carries `SHA256SUMS.sig`. The first time someone keeps Morral, it records the signing key and shows its fingerprint, to compare with the one published by whoever made the stick. After that, an update is copied only if the same key signed it. An unsigned stick can't be told apart from one someone altered on purpose.
 
 ## Status
 

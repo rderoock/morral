@@ -66,7 +66,7 @@ def fetch(item: dict) -> Path:
     return dest
 
 
-def assemble(out: Path, model_name: str, words: Path | None = None) -> None:
+def assemble(out: Path, model_name: str, words: Path | None = None, sign: Path | None = None) -> None:
     items = catalog()
     if model_name not in items or model_name == "engine":
         sys.exit(f"No model called {model_name}. Choose one of: {', '.join(n for n in items if n != 'engine')}")
@@ -91,8 +91,17 @@ def assemble(out: Path, model_name: str, words: Path | None = None) -> None:
     config = {"name": model_name, "engine": engine.name, "model": model.name, "context": 8192,
               "args": items[model_name]["args"], "no_think": model_name == "qwen3-4b"}
     (out / "morral.json").write_text(json.dumps(config, indent=1) + "\n")
-    files = sorted(p for p in out.rglob("*") if p.is_file() and p.name != "SHA256SUMS")
+    for old in ("SHA256SUMS", "SHA256SUMS.sig", "allowed_signers"):
+        (out / old).unlink(missing_ok=True)
+    if sign:
+        pub = Path(str(sign) + ".pub").read_text().split()
+        (out / "allowed_signers").write_text(f'comun namespaces="comun-release" {pub[0]} {pub[1]}\n')
+    files = sorted(p for p in out.rglob("*") if p.is_file() and p.name not in ("SHA256SUMS", "SHA256SUMS.sig"))
     (out / "SHA256SUMS").write_text("".join(f"{sha256(p)}  {p.relative_to(out)}\n" for p in files))
+    if sign:
+        subprocess.run(["ssh-keygen", "-q", "-Y", "sign", "-n", "comun-release", "-f", str(sign),
+                        str(out / "SHA256SUMS")], check=True)
+        print("Signed with", run("ssh-keygen", "-lf", str(sign) + ".pub").split()[1])
     print(f"Done: {out} ({sum(p.stat().st_size for p in files) // 1_000_000} MB)")
 
 
@@ -100,7 +109,7 @@ def run(*cmd: str) -> str:
     return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
 
 
-def make_device(device: str, model_name: str, words: Path | None = None) -> None:
+def make_device(device: str, model_name: str, words: Path | None = None, sign: Path | None = None) -> None:
     if os.geteuid() != 0:
         sys.exit("Formatting a stick needs root: run with sudo.")
     dev = Path(device)
@@ -122,7 +131,7 @@ def make_device(device: str, model_name: str, words: Path | None = None) -> None
     mount = Path(tempfile.mkdtemp(prefix="morral-stick-"))
     run("mount", part, str(mount))
     try:
-        assemble(mount, model_name, words)
+        assemble(mount, model_name, words, sign)
         for path in [mount, *mount.rglob("*")]:
             os.chown(path, TAILS_UID, TAILS_UID, follow_symlinks=False)
         print("Syncing (this can take a few minutes on a slow stick)…")
@@ -140,13 +149,14 @@ def main() -> None:
     where.add_argument("--device")
     ap.add_argument("--model", default=[n for n in catalog() if n != "engine"][0])
     ap.add_argument("--words", type=Path, help="the group's word list, copied to the stick as palabras.txt")
+    ap.add_argument("--sign", type=Path, help="an SSH private key to sign SHA256SUMS with (see README)")
     args = ap.parse_args()
     if args.words and not args.words.is_file():
         sys.exit(f"{args.words} is not a file.")
     if args.folder:
-        assemble(args.folder, args.model, args.words)
+        assemble(args.folder, args.model, args.words, args.sign)
     else:
-        make_device(args.device, args.model, args.words)
+        make_device(args.device, args.model, args.words, args.sign)
 
 
 if __name__ == "__main__":

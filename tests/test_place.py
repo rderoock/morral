@@ -51,3 +51,53 @@ def test_without_persistent_storage_it_explains(root, tails, monkeypatch, tmp_pa
     monkeypatch.setenv("MORRAL_PERSISTENT", str(tmp_path / "nowhere"))
     ok, why = place.can_install()
     assert not ok and "desbloquee el Almacenamiento Persistente" in why
+
+
+needs_ssh = pytest.mark.skipif(not __import__("shutil").which("ssh-keygen"), reason="needs ssh-keygen")
+
+
+def sign(root, key):
+    import subprocess
+    pub = (key.parent / (key.name + ".pub")).read_text().split()
+    (root / "allowed_signers").write_text(f'comun namespaces="comun-release" {pub[0]} {pub[1]}\n')
+    (root / "SHA256SUMS.sig").unlink(missing_ok=True)
+    names = [p for p in root.rglob("*") if p.is_file() and p.name not in ("SHA256SUMS", "SHA256SUMS.sig")]
+    (root / "SHA256SUMS").write_text("".join(f"{place.sha256(p)}  {p.relative_to(root)}\n" for p in names))
+    subprocess.run(["ssh-keygen", "-q", "-Y", "sign", "-n", "comun-release", "-f", str(key), str(root / "SHA256SUMS")],
+                   check=True)
+
+
+def new_key(folder, name):
+    import subprocess
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(folder / name)], check=True)
+    return folder / name
+
+
+@needs_ssh
+def test_a_signed_stick_records_its_key_and_later_sticks_must_match(root, tails, tmp_path):
+    home, _ = tails
+    first, other = new_key(tmp_path, "first"), new_key(tmp_path, "other")
+    sign(root, first)
+    msg = place.install(root)
+    assert "SHA256:" in msg and (home / "Persistent" / "Morral" / place.SIGNER).exists()
+    sign(root, first)
+    place.install(root)                    # an update signed by the same key
+    sign(root, other)
+    with pytest.raises(OSError, match="same key"):
+        place.install(root)
+    (root / "SHA256SUMS.sig").unlink()
+    with pytest.raises(OSError, match="same key"):
+        place.install(root)                # unsigned after a signed one
+
+
+@needs_ssh
+def test_a_signed_stick_with_a_changed_or_extra_file_is_refused(root, tails, tmp_path):
+    key = new_key(tmp_path, "k")
+    sign(root, key)
+    (root / "extra.sh").write_text("echo hi")
+    with pytest.raises(OSError, match="doesn't cover"):
+        place.install(root)
+    (root / "extra.sh").unlink()
+    (root / "abrir-morral").write_text("changed")
+    with pytest.raises(OSError):
+        place.install(root)

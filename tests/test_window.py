@@ -55,3 +55,29 @@ def test_window_loads_runs_a_task_and_shows_the_result(root, tmp_path, monkeypat
         win.engine.stop()
         win.destroy()
         GLib.idle_add(lambda: None)
+
+
+def test_group_package_adds_words_and_documents(root, tmp_path, monkeypatch):
+    import json
+    monkeypatch.setenv("MORRAL_PERSISTENT", str(tmp_path / "no-persistent"))
+    from morral.group import Group
+    from morral.window import Window
+    win = Window(root)
+    win.connect("destroy", lambda *_: None)
+    try:
+        assert not win.docs.get_visible()
+        manifest = {"group": "Barrio", "made": "2026-12-12", "documents": [
+            {"file": "documentos/a.md", "title": "Asamblea", "delete_after": "2027-03-01"}]}
+        win.set_group(Group({"manifest.json": json.dumps(manifest).encode(), "palabras.txt": b"tequio\n",
+                             "documentos/a.md": "# Asamblea\nAcuerdos.".encode()}))
+        assert win.docs.get_visible() and win.words[0].term == "tequio"
+        assert "Barrio" in win.status.get_text()
+        win.docs.set_active_id("documentos/a.md")
+        assert win.text(win.input).startswith("# Asamblea")
+        if os.environ.get("MORRAL_SHOTS"):
+            pump(lambda: False, timeout=1)
+            shot(win, os.path.join(os.environ["MORRAL_SHOTS"], "window-package.png"))
+    finally:
+        win.engine.stop()
+        win.destroy()
+        GLib.idle_add(lambda: None)

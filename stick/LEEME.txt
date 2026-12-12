@@ -24,6 +24,8 @@ LO QUE HAY QUE SABER
 - No protege de alguien que mire la pantalla ni de una computadora intervenida.
 - Necesita una computadora con 8 GB de memoria o más.
 - palabras.txt: las palabras del grupo que no se deben traducir, o cómo traducirlas.
+- «Paquete del grupo…» abre el archivo .comun que hizo Sala, con la clave que mostró.
+  Las actas se borran en la fecha que fijó la carta del grupo.
 
 ------------------------------------------------------------------------------------------
 
@@ -53,3 +55,5 @@ GOOD TO KNOW
 - It does not protect against someone watching the screen or a compromised computer.
 - It needs a computer with 8 GB of memory or more.
 - palabras.txt: the group's words that must not be translated, or how to translate them.
+- "Group package…" opens the .comun file Sala made, with the passphrase it showed.
+  Minutes are deleted on the date the group's charter set.
