@@ -4,7 +4,7 @@
 
 Morral Común is an offline AI assistant for one person, on Tails. It comes on a second USB stick: start Tails, plug the stick in and open it. Nothing gets installed and it never uses the internet. It translates into Spanish, English, Portuguese or French, rewrites a text in plain words, drafts a letter from notes, summarizes, and answers questions about a text by quoting the sentences its answer rests on.
 
-It is the third tool of Común, after [Sala Común](https://github.com/rderoock/comun) for meetings and [Aprende Común](https://github.com/rderoock/aprende) for a group's own speech model. Its prompts are Sala's (`comun/prompts.py`, copied into `vendor/`).
+It is the third tool of Común, after [Sala Común](https://github.com/rderoock/comun) for meetings and [Aprende Común](https://github.com/rderoock/aprende) for a group's own speech model. A fourth, Enseña Común, is an early prototype: [Serambi](https://github.com/rderoock/serambi). Its prompts are Sala's (`comun/prompts.py`, copied into `vendor/`).
 
 ## How it works
 

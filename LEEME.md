@@ -4,7 +4,7 @@
 
 Morral Común es un asistente de inteligencia artificial para una persona, en Tails, que no usa internet. Viene en una segunda memoria USB: se inicia Tails, se conecta la memoria y se abre. No se instala nada. Traduce al español, inglés, portugués o francés, reescribe un texto en palabras sencillas, redacta una carta a partir de notas, resume, y responde preguntas sobre un texto citando las frases en que se basa.
 
-Es la tercera herramienta de Común, después de [Sala Común](https://github.com/rderoock/comun), para reuniones, y [Aprende Común](https://github.com/rderoock/aprende), para el modelo de voz propio de un grupo. Usa las mismas instrucciones que Sala (`comun/prompts.py`, copiado en `vendor/`).
+Es la tercera herramienta de Común, después de [Sala Común](https://github.com/rderoock/comun), para reuniones, y [Aprende Común](https://github.com/rderoock/aprende), para el modelo de voz propio de un grupo. Una cuarta, Enseña Común, es un prototipo temprano: [Serambi](https://github.com/rderoock/serambi). Usa las mismas instrucciones que Sala (`comun/prompts.py`, copiado en `vendor/`).
 
 ## Cómo funciona
 
