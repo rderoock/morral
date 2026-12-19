@@ -55,6 +55,6 @@ sudo python3 scripts/make_stick.py --device /dev/sdX --words palabras.txt       
 
 `--model` picks another model from `scripts/models.txt`, and `--sign ~/.ssh/key` signs the stick. `stick/palabras.txt` shows the format of the word list, and `stick/LEEME.txt` is the guide that goes on the stick, in Spanish and English. The stick needs 8 GB. Technical notes are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Morral is one of the [Común](https://rderoock.github.io/proyecto-comun/) tools, with [Sala](https://github.com/rderoock/comun), [Aprende](https://github.com/rderoock/aprende) and Enseña ([Serambi](https://github.com/rderoock/serambi), a prototype).
+Morral is one of the [Común](https://rderoock.github.io/proyecto-comun/) tools, with [Sala](https://github.com/rderoock/comun), [Aprende](https://github.com/rderoock/aprende) and [Enseña](https://github.com/rderoock/ensena) (a prototype).
 
 AGPL-3.0-or-later (see LICENSE). Uses Mozilla's llamafile (Apache 2.0); each model has its own license on its Hugging Face page.

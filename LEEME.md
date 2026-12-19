@@ -55,6 +55,6 @@ sudo python3 scripts/make_stick.py --device /dev/sdX --words palabras.txt       
 
 `--model` elige otro modelo de `scripts/models.txt`, y `--sign ~/.ssh/llave` firma la memoria. `stick/palabras.txt` muestra el formato de la lista de palabras, y `stick/LEEME.txt` es la guía que va en la memoria, en español e inglés. La memoria necesita 8 GB. Las notas técnicas están en [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Morral es una de las herramientas de [Común](https://rderoock.github.io/proyecto-comun/), con [Sala](https://github.com/rderoock/comun), [Aprende](https://github.com/rderoock/aprende) y Enseña ([Serambi](https://github.com/rderoock/serambi), un prototipo).
+Morral es una de las herramientas de [Común](https://rderoock.github.io/proyecto-comun/), con [Sala](https://github.com/rderoock/comun), [Aprende](https://github.com/rderoock/aprende) y [Enseña](https://github.com/rderoock/ensena) (un prototipo).
 
 AGPL-3.0-or-later (ver LICENSE). Usa llamafile de Mozilla (Apache 2.0); cada modelo tiene su propia licencia en su página de Hugging Face.
